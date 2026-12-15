@@ -1,0 +1,21 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "D3anDark"
+            }
+        ],
+        "Category": "Windows and Tasks",
+        "Description": "Dock in the style of Singularity Desktop, with media controls and pinned files",
+        "Icon": "user-desktop",
+        "Id": "io.github.d3andark.singularitydock",
+        "License": "GPL-3.0-or-later",
+        "Name": "Singularity Dock",
+        "Version": "0.1"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-Provides": [
+        "org.kde.plasma.multitasking"
+    ]
+}

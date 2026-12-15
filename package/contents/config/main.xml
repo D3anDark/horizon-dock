@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+      http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="launchers" type="StringList">
+      <label>Apps pinned to the dock</label>
+      <default></default>
+    </entry>
+    <entry name="resources" type="StringList">
+      <label>Files, folders and links pinned to the dock</label>
+      <default></default>
+    </entry>
+    <entry name="expandedPlayers" type="StringList">
+      <label>Launcher URLs whose media controls stay expanded without hover</label>
+      <default></default>
+    </entry>
+  </group>
+</kcfg>
