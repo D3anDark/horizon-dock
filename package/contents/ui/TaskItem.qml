@@ -28,7 +28,8 @@ DockItem {
         }
         return dock.mpris.playerForLauncherUrl(model.LauncherUrlWithoutIcon, model.AppPid);
     }
-    readonly property bool hasPlayer: player !== null && player.canControl
+    // Browsers keep an empty player around that can neither play nor pause.
+    readonly property bool hasPlayer: player !== null && player.canControl && (player.canPlay || player.canPause)
     readonly property bool playing: hasPlayer && player.playbackStatus === Mpris.PlaybackStatus.Playing
     readonly property bool hasArt: hasPlayer && player.artUrl.toString() !== ""
     readonly property bool keepExpanded: Plasmoid.configuration.expandedPlayers.includes(launcherKey)
