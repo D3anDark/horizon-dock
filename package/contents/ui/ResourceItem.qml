@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Layouts
 import Qt.labs.folderlistmodel
 
 import org.kde.plasma.plasmoid
@@ -10,14 +9,12 @@ import org.kde.plasma.extras as PlasmaExtras
 import org.kde.plasma.workspace.dbus as DBus
 import org.kde.kirigami as Kirigami
 
-Item {
+DockItem {
     id: resource
 
-    required property string modelData
-    required property int index
-    required property var dock
+    required property string entry
 
-    readonly property url url: modelData
+    readonly property url url: entry
     readonly property bool isLocal: url.toString().startsWith("file:")
     readonly property string fileName: decodeURIComponent(url.toString().replace(/\/$/, "").split("/").pop())
     readonly property string suffix: (/\.([^.]+)$/.exec(fileName)?.[1] ?? "").toLowerCase()
@@ -28,16 +25,8 @@ Item {
     property var photos: []
     property var popup: null
 
-    implicitWidth: dock.itemSize
-    implicitHeight: dock.itemSize
-    Layout.preferredWidth: implicitWidth
-    Layout.preferredHeight: implicitHeight
-    Layout.alignment: Qt.AlignCenter
-    z: mouse.dragging ? 1 : 0
-    transform: Translate {
-        x: resource.dock.vertical ? 0 : mouse.dragOffset
-        y: resource.dock.vertical ? mouse.dragOffset : 0
-    }
+    handle: mouse
+    key: entry
 
     Component.onCompleted: probe()
 
@@ -158,7 +147,7 @@ Item {
             PlasmaExtras.MenuItem {
                 text: i18n("Remove from Dock")
                 icon: "list-remove"
-                onClicked: resource.dock.toggleInList("resources", resource.modelData)
+                onClicked: resource.dock.toggleInList("resources", resource.entry)
             }
         }
     }
@@ -177,9 +166,10 @@ Item {
             anchors.centerIn: parent
             width: resource.dock.iconSize
             height: width
+            roundToIconSize: false
             source: resource.isLocal ? resource.iconFor(resource.isDir, resource.suffix) : "internet-web-browser"
             visible: !resource.isImage && resource.photos.length < 2 || resource.isImage && thumbnail.item?.status !== Image.Ready
-            scale: resource.dock.magnify(resource)
+            scale: resource.faceScale
         }
 
         // Singularity shows pinned images as small white-framed photos.
@@ -201,7 +191,7 @@ Item {
 
             anchors.centerIn: parent
             active: resource.isImage
-            scale: resource.dock.magnify(resource)
+            scale: resource.faceScale
             sourceComponent: Photo {
                 width: resource.dock.pictureSize
                 height: width
@@ -220,6 +210,7 @@ Item {
                 width: Math.round(32 * resource.dock.unit)
                 height: width
                 radius: Math.round(7 * resource.dock.unit)
+                scale: resource.faceScale
                 rotation: (index - (resource.photos.length - 1) / 2) * 12
                 source: resource.photos[index]
             }

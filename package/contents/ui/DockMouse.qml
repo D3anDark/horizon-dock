@@ -1,5 +1,7 @@
 import QtQuick
 
+import org.kde.kirigami as Kirigami
+
 // Click, keyboard and drag-to-reorder handling shared by apps and pinned files.
 MouseArea {
     id: area
@@ -10,6 +12,7 @@ MouseArea {
     property real pressPosition: 0
     property real dragOffset: 0
     property bool dragging: false
+    readonly property alias landing: settling.running
 
     signal activated(int button, int modifiers)
 
@@ -18,9 +21,25 @@ MouseArea {
         return dock.vertical ? point.y : point.x;
     }
 
-    function endDrag(): void {
-        dragOffset = 0;
-        Qt.callLater(() => area.dragging = false);
+    // Glides into the free slot first; the list changes once the item is there, so nothing jumps.
+    function settle(): void {
+        settling.to = dock.slotOffset(item);
+        settling.start();
+    }
+
+    NumberAnimation {
+        id: settling
+        target: area
+        property: "dragOffset"
+        duration: Kirigami.Units.longDuration
+        easing.type: Easing.OutCubic
+        onFinished: {
+            area.dragOffset = 0;
+            // The click that ends a drag arrives after this.
+            Qt.callLater(() => area.dragging = false);
+            // Last, because saving the order replaces this item.
+            area.dock.finishDrag(area.item);
+        }
     }
 
     hoverEnabled: true
@@ -36,16 +55,24 @@ MouseArea {
             return;
         }
         const offset = position(event) - pressPosition;
-        dragging = dragging || Math.abs(offset) >= Application.styleHints.startDragDistance;
-        dragOffset = dragging ? offset : 0;
-    }
-    onReleased: event => {
         if (dragging) {
-            dock.moveItem(item, position(event));
-            endDrag();
+            dragOffset = settling.running ? dragOffset : dock.dragTo(item, offset);
+        } else if (Math.abs(offset) >= Application.styleHints.startDragDistance && dock.startDrag(item)) {
+            dragging = true;
+            pressPosition += offset;
         }
     }
-    onCanceled: endDrag()
+    onReleased: {
+        if (dragging && !settling.running) {
+            settle();
+        }
+    }
+    onCanceled: {
+        if (dragging && !settling.running) {
+            dock.dragTarget = item.index;
+            settle();
+        }
+    }
     onClicked: event => {
         if (!dragging) {
             activated(event.button, event.modifiers);

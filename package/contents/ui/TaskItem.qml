@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Layouts
 
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
@@ -11,12 +10,10 @@ import org.kde.kirigami as Kirigami
 import org.kde.taskmanager as TaskManager
 import org.kde.plasma.private.mpris as Mpris
 
-Item {
+DockItem {
     id: task
 
     required property var model
-    required property int index
-    required property var dock
 
     readonly property real unit: dock.unit
     readonly property bool running: !model.IsLauncher && !model.IsStartup
@@ -37,18 +34,14 @@ Item {
     readonly property bool keepExpanded: Plasmoid.configuration.expandedPlayers.includes(launcherKey)
     property bool menuOpen: false
     readonly property bool highlighted: pillHover.hovered || menuOpen
-    readonly property bool expanded: hasPlayer && (highlighted || keepExpanded || mouse.activeFocus || controls.activeFocus)
+    // Set once the pointer rests on the item, so passing over it does not open the controls.
+    property bool lingered: false
+    readonly property bool expanded: hasPlayer && (lingered || keepExpanded || mouse.activeFocus || controls.activeFocus)
 
-    implicitWidth: dock.vertical ? dock.itemSize : pill.width
-    implicitHeight: pill.height
-    Layout.preferredWidth: implicitWidth
-    Layout.preferredHeight: implicitHeight
-    Layout.alignment: Qt.AlignCenter
-    z: mouse.dragging ? 1 : 0
-    transform: Translate {
-        x: task.dock.vertical ? 0 : mouse.dragOffset
-        y: task.dock.vertical ? mouse.dragOffset : 0
-    }
+    handle: mouse
+    key: launcherKey
+    extent: dock.vertical ? pill.height : pill.width
+    hovered: highlighted
 
     function windowIndex(row: int): var {
         return model.IsGroupParent ? dock.tasksModel.makeModelIndex(index, row) : modelIndex();
@@ -97,10 +90,18 @@ Item {
         dock.tasksModel.requestPublishDelegateGeometry(modelIndex(), Qt.rect(origin.x, origin.y, tile.width, tile.height), tile);
     }
 
+    onHighlightedChanged: if (!highlighted) lingered = false
     onXChanged: dock.scheduleGeometry()
     onYChanged: dock.scheduleGeometry()
     onRunningChanged: dock.scheduleGeometry()
     Component.onCompleted: dock.scheduleGeometry()
+
+    Timer {
+        // Opens before the tooltip appears, so the tooltip does not move.
+        interval: 500
+        running: task.hasPlayer && pillHover.hovered && !mouse.pressed
+        onTriggered: task.lingered = true
+    }
 
     Loader {
         id: badgeLoader
@@ -124,7 +125,7 @@ Item {
         radius: task.dock.tileRadius
         color: task.model.IsDemandingAttention || task.badge?.urgent ? Qt.alpha(Kirigami.Theme.neutralTextColor, 0.3) : Qt.alpha(Kirigami.Theme.textColor,
             task.model.IsActive ? (task.highlighted ? 0.16 : 0.12)
-            : task.highlighted ? 0.09
+            : task.highlighted && !mouse.landing ? 0.09
             : task.hasPlayer ? 0.05 : 0)
 
         Behavior on color {
@@ -164,7 +165,7 @@ Item {
                     id: face
 
                     anchors.fill: parent
-                    scale: (mouse.pressed && !mouse.dragging ? 0.96 : 1) * task.dock.magnify(task)
+                    scale: task.faceScale
                     transformOrigin: {
                         switch (Plasmoid.location) {
                         case PlasmaCore.Types.LeftEdge:
@@ -178,22 +179,25 @@ Item {
                         }
                     }
 
-                    Behavior on scale {
-                        NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic }
+                    // Hops away from the screen edge until the app's window opens.
+                    transform: Translate {
+                        x: Plasmoid.location === PlasmaCore.Types.LeftEdge ? task.hop : Plasmoid.location === PlasmaCore.Types.RightEdge ? -task.hop : 0
+                        y: task.dock.vertical ? 0 : Plasmoid.location === PlasmaCore.Types.TopEdge ? task.hop : -task.hop
                     }
 
-                    SequentialAnimation on opacity {
-                        running: task.model.IsStartup
+                    SequentialAnimation {
+                        running: task.model.IsStartup && Kirigami.Units.longDuration > 1
                         loops: Animation.Infinite
                         alwaysRunToEnd: true
-                        NumberAnimation { to: 0.4; duration: 500; easing.type: Easing.InOutSine }
-                        NumberAnimation { to: 1; duration: 500; easing.type: Easing.InOutSine }
+                        NumberAnimation { target: task; property: "hop"; to: Math.round(8 * task.unit); duration: 280; easing.type: Easing.OutQuad }
+                        NumberAnimation { target: task; property: "hop"; to: 0; duration: 280; easing.type: Easing.InQuad }
                     }
 
                     Kirigami.Icon {
                         anchors.centerIn: parent
                         width: task.dock.iconSize
                         height: width
+                        roundToIconSize: false
                         source: task.model.decoration
                         visible: artLoader.item?.status !== Image.Ready
                     }
@@ -241,6 +245,13 @@ Item {
                             height: Math.round(22 * task.unit)
                             radius: height / 2
                             color: Kirigami.Theme.backgroundColor
+
+                            NumberAnimation on scale {
+                                from: 0.4
+                                to: 1
+                                duration: Kirigami.Units.longDuration
+                                easing.type: Easing.OutBack
+                            }
 
                             PlasmaComponents3.Label {
                                 id: count
@@ -324,6 +335,8 @@ Item {
                         item: task
                         dock: task.dock
                         Accessible.name: task.model.display
+                        // A dragged item is one tile wide, whatever it had open.
+                        onDraggingChanged: task.lingered = false
 
                         onActivated: (button, modifiers) => {
                             if (button === Qt.RightButton) {
@@ -379,10 +392,12 @@ Item {
                 visible: task.hasPlayer && (open || (task.dock.vertical ? height : width) > 0)
 
                 Behavior on width {
-                    NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic }
+                    enabled: task.placed
+                    NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic }
                 }
                 Behavior on height {
-                    NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic }
+                    enabled: task.placed
+                    NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic }
                 }
 
                 MouseArea {

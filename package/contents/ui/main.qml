@@ -15,8 +15,8 @@ PlasmoidItem {
 
     readonly property bool vertical: Plasmoid.formFactor === PlasmaCore.Types.Vertical
     readonly property int thickness: vertical ? width : height
-    // One square cell per item: a 48 px icon in a 62 px tile, 2 px clear of the panel edges.
-    readonly property real unit: thickness / 66
+    // One square cell per item: a 48 px icon in a 62 px tile, 1 px clear of the panel edges.
+    readonly property real unit: thickness / 64
     readonly property int itemSize: Math.round(62 * unit)
     readonly property int iconSize: Math.round(48 * unit)
     readonly property int tileRadius: Math.round(16 * unit)
@@ -37,6 +37,17 @@ PlasmoidItem {
     // Pointer position along the dock, NaN when it is elsewhere or magnification is off.
     readonly property real pointer: !stripHover.hovered ? NaN : vertical ? stripHover.point.position.y : stripHover.point.position.x
 
+    // The item being dragged and the index it would take if dropped now.
+    property Item dragItem: null
+    property int dragTarget: -1
+    // Neighbors glide while an item is dragged, but not when the drop changes the list.
+    property bool sliding: false
+    // Items present at start appear at once; later ones grow in.
+    property bool settled: false
+    // Items added and removed since the last reconcile().
+    property var arrivals: []
+    property var departures: []
+
     readonly property int menuPlacement: {
         switch (Plasmoid.location) {
         case PlasmaCore.Types.LeftEdge:
@@ -51,6 +62,8 @@ PlasmoidItem {
     }
 
     preferredRepresentation: fullRepresentation
+    // Use the whole panel height, as Plasma's own task manager does.
+    Plasmoid.constraintHints: Plasmoid.CanFillArea
 
     Layout.minimumWidth: vertical ? -1 : strip.implicitWidth
     Layout.preferredWidth: vertical ? -1 : strip.implicitWidth
@@ -68,26 +81,132 @@ PlasmoidItem {
         setList(key, list.includes(value) ? list.filter(item => item !== value) : list.concat([value]));
     }
 
-    // Moves an app or pinned file to where it was dropped, within its own section.
-    function moveItem(item: Item, position: real): void {
-        const repeater = item instanceof TaskItem ? tasks : resources;
-        let target = 0;
-        for (let i = 0; i < repeater.count; ++i) {
-            const other = repeater.itemAt(i);
-            const center = vertical ? other.y + other.height / 2 : other.x + other.width / 2;
-            target += other !== item && center < position ? 1 : 0;
+    function start(item: Item): real {
+        return vertical ? item.y : item.x;
+    }
+
+    function startDrag(item: Item): bool {
+        if (dragItem) {
+            return false;
         }
-        if (target === item.index) {
+        dragTarget = item.index;
+        dragItem = item;
+        sliding = true;
+        return true;
+    }
+
+    // Picks the slot under the dragged item and keeps the item within its own section.
+    function dragTo(item: Item, offset: real): real {
+        const section = item.section;
+        const last = section.itemAt(section.count - 1);
+        const from = start(item);
+        offset = Math.max(start(section.itemAt(0)) - from, Math.min(offset, start(last) + last.extent - from - item.extent));
+        const center = from + offset + item.extent / 2;
+        const half = (item.extent + strip.rowSpacing) / 2;
+        let target = item.index;
+        for (let i = 0; i < section.count; ++i) {
+            const other = section.itemAt(i);
+            const otherCenter = start(other) + other.extent / 2;
+            if (i > item.index && center > otherCenter - half) {
+                ++target;
+            } else if (i < item.index && center < otherCenter + half) {
+                --target;
+            }
+        }
+        dragTarget = target;
+        return offset;
+    }
+
+    function shiftFor(item: Item): real {
+        if (!dragItem || item === dragItem || item.section !== dragItem.section) {
+            return 0;
+        }
+        const step = dragItem.extent + strip.rowSpacing;
+        const from = dragItem.index;
+        return item.index > from && item.index <= dragTarget ? -step : item.index < from && item.index >= dragTarget ? step : 0;
+    }
+
+    // Distance from the item to the slot it will take.
+    function slotOffset(item: Item): real {
+        const other = item.section.itemAt(dragTarget);
+        if (!other || other === item) {
+            return 0;
+        }
+        return start(other) - start(item) + (dragTarget > item.index ? other.extent - item.extent : 0);
+    }
+
+    function finishDrag(item: Item): void {
+        const target = dragTarget;
+        sliding = false;
+        dragItem = null;
+        if (target === item.index || target >= item.section.count) {
             return;
         }
-        if (repeater === tasks) {
+        if (item.section === tasks) {
             tasksModel.move(item.index, target);
             tasksModel.syncLaunchers();
         } else {
-            const list = Array.from(Plasmoid.configuration.resources);
-            list.splice(target, 0, list.splice(item.index, 1)[0]);
-            setList("resources", list);
+            resourceModel.move(item.index, target, 1);
+            setList("resources", Array.from({length: resourceModel.count}, (_, i) => resourceModel.get(i).entry));
         }
+    }
+
+    function itemAdded(item: Item): void {
+        // A first guess, so that a new item never takes its full room for a frame.
+        const known = departures.some(old => old.key === item.key)
+            || Array.from({length: item.section.count}, (_, i) => item.section.itemAt(i)).some(other => other && other !== item && other.key === item.key);
+        item.shown = known || !settled ? 1 : 0;
+        arrivals.push(item);
+        Qt.callLater(reconcile);
+    }
+
+    function itemRemoved(section: Repeater, index: int, item: Item): void {
+        const at = arrivals.indexOf(item);
+        if (at >= 0) {
+            arrivals.splice(at, 1);
+            return;
+        }
+        departures.push({section: section, index: index, key: item.key, extent: item.extent, hop: item.hop});
+        Qt.callLater(reconcile);
+    }
+
+    // The tasks model replaces an app's item when it starts or quits, and all items when the order
+    // is saved. Only apps that really came or went are animated.
+    function reconcile(): void {
+        const gone = departures;
+        const added = arrivals;
+        departures = [];
+        arrivals = [];
+        for (const item of added) {
+            const at = gone.findIndex(old => old.section === item.section && old.key === item.key);
+            item.enter(at >= 0 ? gone.splice(at, 1)[0] : null);
+        }
+        // The next item, or the previous one at the end, closes the room a removed item took.
+        for (const old of gone) {
+            const next = old.section.itemAt(old.index);
+            (next ?? old.section.itemAt(old.index - 1))?.closeGap(old.extent + strip.rowSpacing, !next);
+        }
+    }
+
+    // Changes only what differs, so the other pinned files keep their pictures.
+    function syncResources(): void {
+        const list = Array.from(Plasmoid.configuration.resources);
+        for (let i = resourceModel.count - 1; i >= 0; --i) {
+            if (!list.includes(resourceModel.get(i).entry)) {
+                resourceModel.remove(i);
+            }
+        }
+        list.forEach((entry, i) => {
+            let at = i;
+            while (at < resourceModel.count && resourceModel.get(at).entry !== entry) {
+                ++at;
+            }
+            if (at === resourceModel.count) {
+                resourceModel.insert(i, {entry: entry});
+            } else if (at !== i) {
+                resourceModel.move(at, i, 1);
+            }
+        });
     }
 
     function magnify(item: Item): real {
@@ -132,7 +251,20 @@ PlasmoidItem {
         console.info("Horizon Dock: Plasma's Task Manager library not found, unread counts are off");
     }
 
-    Component.onCompleted: loadBadges()
+    Component.onCompleted: {
+        loadBadges();
+        syncResources();
+    }
+
+    Timer {
+        interval: 1500
+        running: true
+        onTriggered: root.settled = true
+    }
+
+    ListModel {
+        id: resourceModel
+    }
 
     Timer {
         id: geometryTimer
@@ -174,6 +306,7 @@ PlasmoidItem {
     Connections {
         target: Plasmoid.configuration
         function onLaunchersChanged(): void { tasksModel.launcherList = Plasmoid.configuration.launchers; }
+        function onResourcesChanged(): void { root.syncResources(); }
         function onBadgesChanged(): void { root.loadBadges(); }
     }
 
@@ -223,8 +356,11 @@ PlasmoidItem {
         Repeater {
             id: tasks
             model: tasksModel
+            onItemAdded: (index, item) => root.itemAdded(item)
+            onItemRemoved: (index, item) => root.itemRemoved(tasks, index, item)
             delegate: TaskItem {
                 dock: root
+                section: tasks
             }
         }
 
@@ -239,9 +375,12 @@ PlasmoidItem {
 
         Repeater {
             id: resources
-            model: Plasmoid.configuration.resources
+            model: resourceModel
+            onItemAdded: (index, item) => root.itemAdded(item)
+            onItemRemoved: (index, item) => root.itemRemoved(resources, index, item)
             delegate: ResourceItem {
                 dock: root
+                section: resources
             }
         }
     }

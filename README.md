@@ -24,7 +24,7 @@ kpackagetool6 -t Plasma/Applet -i package     # update: -u package, remove: -r i
 ```
 
 Then add "Horizon Dock" to a panel in place of the Task Manager. For the Singularity look, set the
-panel to Floating, Width: Fit content, and height about 76 px (icons are 48 px at that height; the dock
+panel to Floating, Width: Fit content, and height about 64 px (icons are 48 px at that height; the dock
 scales with the panel).
 
 ## Automatic updates

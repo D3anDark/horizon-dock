@@ -12,7 +12,7 @@
         "Id": "io.github.d3andark.horizondock",
         "License": "GPL-3.0-or-later",
         "Name": "Horizon Dock",
-        "Version": "0.1"
+        "Version": "0.2"
     },
     "KPackageStructure": "Plasma/Applet",
     "X-Plasma-API-Minimum-Version": "6.8",
