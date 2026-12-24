@@ -245,7 +245,17 @@ DockItem {
                             width: Math.max(height, count.implicitWidth + Math.round(10 * task.unit))
                             height: Math.round(22 * task.unit)
                             radius: height / 2
-                            color: Kirigami.Theme.backgroundColor
+                            // Fixed colors: accent and theme colors can be too dark to read here.
+                            color: "#e01b24"
+
+                            // Separates the badge from icons of a similar color.
+                            Rectangle {
+                                z: -1
+                                anchors.fill: parent
+                                anchors.margins: -Math.max(1, Math.round(2 * task.unit))
+                                radius: height / 2
+                                color: Kirigami.Theme.backgroundColor
+                            }
 
                             NumberAnimation on scale {
                                 from: 0.4
@@ -258,9 +268,9 @@ DockItem {
                                 id: count
                                 anchors.centerIn: parent
                                 text: task.badge.count > 99 ? "99+" : task.badge.count
-                                color: Kirigami.Theme.highlightColor
-                                font.pixelSize: Math.round(14 * task.unit)
-                                font.weight: Font.DemiBold
+                                color: "white"
+                                font.pixelSize: Math.round(15 * task.unit)
+                                font.weight: Font.Bold
                                 font.features: ({ "tnum": 1 })
                             }
                         }
@@ -283,7 +293,7 @@ DockItem {
                                 width: Math.max(height, (parent.width - 2) * Math.min(100, task.badge.progress) / 100)
                                 height: parent.height - 2
                                 radius: height / 2
-                                color: Kirigami.Theme.highlightColor
+                                color: Kirigami.Theme.textColor
                             }
                         }
                     }
