@@ -1,0 +1,41 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: horizondock\n"
+"Language: pl\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+msgid "Remove from Dock"
+msgstr "Usuń z doku"
+
+msgid "Keep in Dock"
+msgstr "Zachowaj w doku"
+
+msgid "Auto-hide Widget"
+msgstr "Zwijaj odtwarzacz automatycznie"
+
+msgid "Keep Widget Expanded"
+msgstr "Nie zwijaj odtwarzacza"
+
+msgid "Force Quit"
+msgstr "Wymuś zakończenie"
+
+msgid "Separate windows and show their titles"
+msgstr "Osobne okna z tytułami"
+
+msgid "Magnify icons near the pointer"
+msgstr "Powiększaj ikony przy wskaźniku"
+
+msgid "Unread counts and progress on icons"
+msgstr "Liczba powiadomień i postęp na ikonach"
+
+msgid "Album art and media controls"
+msgstr "Okładka i sterowanie odtwarzaniem"
+
+msgid "App actions, recent files, and places in the menu"
+msgstr "Działania programów, ostatnie pliki i miejsca w menu"
+
+msgid "Icon size, position, auto-hide, and floating belong to the panel: right-click it and enter edit mode."
+msgstr "Rozmiar ikon, położenie, ukrywanie i unoszenie ustawia się w panelu: kliknij go prawym przyciskiem i włącz tryb edycji."

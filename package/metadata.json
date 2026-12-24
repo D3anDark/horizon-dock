@@ -7,14 +7,15 @@
         ],
         "Category": "Windows and Tasks",
         "Description": "Dock in the style of Singularity Desktop, with media controls and pinned files",
+        "Description[pl]": "Dok w stylu Singularity Desktop, ze sterowaniem odtwarzaczem i przypiętymi plikami",
         "Icon": "user-desktop",
-        "Id": "io.github.d3andark.singularitydock",
+        "Id": "io.github.d3andark.horizondock",
         "License": "GPL-3.0-or-later",
-        "Name": "Singularity Dock",
+        "Name": "Horizon Dock",
         "Version": "0.1"
     },
     "KPackageStructure": "Plasma/Applet",
-    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-API-Minimum-Version": "6.8",
     "X-Plasma-Provides": [
         "org.kde.plasma.multitasking"
     ]

@@ -17,5 +17,37 @@
       <label>Launcher URLs whose media controls stay expanded without hover</label>
       <default></default>
     </entry>
+    <entry name="windowPreviews" type="Bool">
+      <label>Show live window previews when hovering a running app</label>
+      <default>true</default>
+    </entry>
+    <entry name="magnification" type="Bool">
+      <label>Magnify icons near the pointer</label>
+      <default>false</default>
+    </entry>
+    <entry name="windowTitles" type="Bool">
+      <label>Show one button per window with its title</label>
+      <default>false</default>
+    </entry>
+    <entry name="mediaControls" type="Bool">
+      <label>Show album art and media controls on playing apps</label>
+      <default>true</default>
+    </entry>
+    <entry name="badges" type="Bool">
+      <label>Show unread counts and progress on app icons</label>
+      <default>true</default>
+    </entry>
+    <entry name="menuShortcuts" type="Bool">
+      <label>Show app actions, recent files and places in the menu</label>
+      <default>true</default>
+    </entry>
+    <entry name="currentScreenOnly" type="Bool">
+      <label>Show only windows from the screen the dock is on</label>
+      <default>false</default>
+    </entry>
+    <entry name="currentDesktopOnly" type="Bool">
+      <label>Show only windows from the current virtual desktop</label>
+      <default>false</default>
+    </entry>
   </group>
 </kcfg>

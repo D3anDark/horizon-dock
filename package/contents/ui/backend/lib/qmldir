@@ -1,0 +1,2 @@
+module backend
+plugin /qt6/plugins/plasma/applets/org.kde.plasma.taskmanager ../../../../../../../../../../../../../../../../../../../../../../../../usr
